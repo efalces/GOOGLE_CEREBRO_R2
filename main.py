@@ -22,6 +22,7 @@ from scanner import Scanner
 from cerebro import Cerebro
 from orden   import Orden
 from logger  import Logger
+from contexto import ProveedorContexto
 
 
 def main():
@@ -45,6 +46,7 @@ def main():
     scanner = Scanner(client, cerebro)
     orden = Orden(client)
     logger = Logger()
+    proveedor_contexto = ProveedorContexto(client)
 
     posicion_abierta   = None
     ultima_operacion_t = 0
@@ -165,7 +167,11 @@ def main():
             # --- PASO 5: Consultar a Claude y ejecutar ---
             if señal:
                 print(f"🎯 Señal R2: {señal['direccion']} en {señal['simbolo']} ({señal['temporalidad']})")
-                if cerebro.confirmar(señal):
+                
+                # Obtener contexto de derivados del activo para Claude
+                datos_contexto = proveedor_contexto.obtener_contexto_mercado(señal["simbolo"])
+                
+                if cerebro.confirmar(señal, datos_contexto):
                     print(
                         f"📏 SMA10 1h al entrar: [-2]={señal.get('sma10_1h_2', 0):.6f} | [-3]={señal.get('sma10_1h_3', 0):.6f} | [-4]={señal.get('sma10_1h_4', 0):.6f}")
                     print(f"🚀 Claude confirmó. Abriendo posición...")
