@@ -1,0 +1,62 @@
+[
+  {
+    "simbolo": "SUSHIUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.2051,
+    "motivo_salida": "SL",
+    "fase_salida": 1,
+    "pnl": -2.094099999999999,
+    "fecha": "2026-06-01 20:41:23"
+  },
+  {
+    "simbolo": "NOMUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "12h",
+    "entrada": 0.002601,
+    "motivo_salida": "SL",
+    "fase_salida": 1,
+    "pnl": -2.037638000000004,
+    "fecha": "2026-06-01 21:13:06"
+  },
+  {
+    "simbolo": "ONEUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.001979,
+    "motivo_salida": "TP",
+    "fase_salida": 1,
+    "pnl": 4.0929299999999955,
+    "fecha": "2026-06-02 07:01:30"
+  },
+  {
+    "simbolo": "ZORAUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "12h",
+    "entrada": 0.01183,
+    "motivo_salida": "SL",
+    "fase_salida": 1,
+    "pnl": 0.08452999999999655,
+    "fecha": "2026-06-03 02:12:41"
+  },
+  {
+    "simbolo": "CLOUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.17739,
+    "motivo_salida": "TP",
+    "fase_salida": 1,
+    "pnl": 0.0788200000000007,
+    "fecha": "2026-06-03 23:01:04"
+  },
+  {
+    "simbolo": "ENAUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.11001,
+    "motivo_salida": "TP",
+    "fase_salida": 1,
+    "pnl": 0.0909000000000026,
+    "fecha": "2026-06-04 02:01:39"
+  }
+]
