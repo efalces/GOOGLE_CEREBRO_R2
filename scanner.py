@@ -102,8 +102,8 @@ class Scanner:
                 velas_1h = self.client.klines(symbol=simbolo, interval="1h", limit=20)
                 cierres_1h = np.array([float(v[4]) for v in velas_1h])
                 sma10_1h = ti.sma(cierres_1h, SMA_RAPIDA)
-                sma10_bajando = float(sma10_1h[-2]) < float(sma10_1h[-3]) < float(sma10_1h[-4])
-                sma10_subiendo = float(sma10_1h[-2]) > float(sma10_1h[-3]) > float(sma10_1h[-4])
+                sma10_bajando = float(sma10_1h[-2]) < float(sma10_1h[-3])
+                sma10_subiendo = float(sma10_1h[-2]) > float(sma10_1h[-3])
             except Exception as e:
                 print(f"⚠️ Error calculando SMA10 1h para {simbolo}: {e}")
                 sma10_bajando = False

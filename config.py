@@ -27,7 +27,7 @@ VOLUMEN_MINIMO_USD = 5_000_000 # Volumen diario mínimo en USD
 PERDIDA_MAX_USD    = 100       # El bot se apaga si pierde más de esto
 GANANCIA_MAX_USD   = 200       # El bot se apaga si gana más de esto
 ESPERA_ENTRE_OPS   = 300       # Segundos entre operaciones
-ESPERA_ENTRE_ESCANEOS = 300    # 5 minutos
+ESPERA_ENTRE_ESCANEOS = 600    # 10 minutos
 
 # --- Modo ---
 TESTNET            = False     # True = dinero ficticio, False = dinero real
@@ -40,7 +40,7 @@ RSI_SHORT          = 80        # RSI > 85 para SHORT
 SMA_CORTA          = 5         # SMA5
 SMA_RAPIDA         = 10        # SMA10
 SMA_LENTA          = 200       # SMA200
-SMA_PENDIENTE      = 20        # velas atrás para pendiente SMA200
+SMA_PENDIENTE      = 5         # velas atrás para pendiente SMA200
 DIST_MINIMA        = 0.01      # distancia mínima precio-SMA10 (1%)
 
 # --- Gestión de riesgo ---
