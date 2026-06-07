@@ -48,8 +48,8 @@ def main():
     logger = Logger()
     proveedor_contexto = ProveedorContexto(client)
 
-    posicion_abierta   = None
-    ultima_operacion_t = 0
+    posiciones_abiertas = []
+    ultima_operacion_t  = 0
 
     while True:
         try:
@@ -71,85 +71,99 @@ def main():
                 print(f"🎯 Ganancia máxima alcanzada (${pnl_total:.2f}). Bot apagado.")
                 break
 
-            # --- PASO 1.5: Verificar posiciones reales en Binance ---
+            # --- PASO 1.5: Verificar y sincronizar posiciones reales en Binance ---
             try:
-                posiciones = client.get_position_risk()
-                posiciones_reales = [p for p in posiciones if float(p["positionAmt"]) != 0]
-                hay_posicion_real = len(posiciones_reales) > 0
+                posiciones_risk = client.get_position_risk()
+                posiciones_reales_binance = [p for p in posiciones_risk if float(p["positionAmt"]) != 0]
 
-                if hay_posicion_real and not posicion_abierta:
-                    pos = posiciones_reales[0]
-                    simbolo_real = pos["symbol"]
-                    amt = float(pos["positionAmt"])
-                    precio_entrada_real = float(pos["entryPrice"])
-                    direccion_real = "LONG" if amt > 0 else "SHORT"
-                    print(f"⚠️ Posición detectada en Binance sin estado local: "
-                          f"{direccion_real} {simbolo_real} @ {precio_entrada_real}. Reconstruyendo...")
-                    posicion_abierta = {
-                        "simbolo":        simbolo_real,
-                        "direccion":      direccion_real,
-                        "cantidad":       abs(amt),
-                        "precio_entrada": precio_entrada_real,
-                        "timestamp":      time.time(),
-                        "fase":           1,
-                        "sl_pct":         SL_MAX_PCT,
-                        "tp_pct":         0.04,
-                        "sl_fase2":       None,
-                        "sma5_ref":       None,
-                        "temporalidad":   "12h",  # fallback conservador
-                    }
-                    print(f"🔧 Estado reconstruido para {simbolo_real}. Se retoma monitoreo.")
-                    time.sleep(5)
-                    continue
+                # A. Limpiar posiciones locales que ya no existen en Binance (fueron cerradas por SL/TP o manualmente)
+                simbolos_reales_set = {p["symbol"] for p in posiciones_reales_binance}
+                posiciones_abiertas_filtradas = []
+                for pos in posiciones_abiertas:
+                    if pos["simbolo"] in simbolos_reales_set:
+                        posiciones_abiertas_filtradas.append(pos)
+                    else:
+                        print(f"⚠️ Posición de {pos['simbolo']} ya no existe en Binance. Limpiando estado local.")
+                posiciones_abiertas = posiciones_abiertas_filtradas
 
-                if not hay_posicion_real and posicion_abierta:
-                    print(f"⚠️ No hay posición real en Binance pero hay estado local de "
-                          f"{posicion_abierta['simbolo']}. Limpiando estado...")
-                    posicion_abierta = None
+                # B. Reconstruir posiciones de Binance que no estén registradas localmente
+                for pos_bin in posiciones_reales_binance:
+                    simbolo_real = pos_bin["symbol"]
+                    if not any(pos["simbolo"] == simbolo_real for pos in posiciones_abiertas):
+                        amt = float(pos_bin["positionAmt"])
+                        direccion_real = "LONG" if amt > 0 else "SHORT"
+                        precio_entrada_real = float(pos_bin["entryPrice"])
+                        print(f"⚠️ Posición detectada en Binance sin estado local: "
+                              f"{direccion_real} {simbolo_real} @ {precio_entrada_real}. Reconstruyendo...")
+                        nueva_pos = {
+                            "simbolo":        simbolo_real,
+                            "direccion":      direccion_real,
+                            "cantidad":       abs(amt),
+                            "precio_entrada": precio_entrada_real,
+                            "timestamp":      time.time(),
+                            "fase":           1,
+                            "sl_pct":         SL_MAX_PCT,
+                            "tp_pct":         0.04,
+                            "sl_fase2":       None,
+                            "sma5_ref":       None,
+                            "temporalidad":   "12h",  # fallback conservador
+                        }
+                        posiciones_abiertas.append(nueva_pos)
+                        print(f"🔧 Estado reconstruido para {simbolo_real}. Se retoma monitoreo.")
+                        time.sleep(2)
             except Exception as e:
                 print(f"⚠️ Error verificando posiciones en Binance: {e}")
 
-            # --- PASO 2: Monitorear posición abierta con dos fases ---
-            if posicion_abierta:
-                motivo, posicion_abierta = orden.verificar_salida(posicion_abierta)
+            # --- PASO 2: Monitorear posiciones abiertas con dos fases ---
+            if posiciones_abiertas:
+                posiciones_a_mantener = []
+                hubo_cierre = False
+                
+                for pos in posiciones_abiertas:
+                    motivo, pos_actualizada = orden.verificar_salida(pos)
 
-                if motivo in ("SL", "TP", "SL_F2", "SMA5", "SMA10_RECHAZO", "SMA10_CLOSE"):
-                    emojis = {
-                        "SL":           "🔴 Stop Loss",
-                        "TP":           "🟢 Take Profit",
-                        "SL_F2":        "🟠 Stop Loss Fase 2",
-                        "SMA5":         "🟢 Cruce SMA5",
-                        "SMA10_RECHAZO":"🟡 SMA5 no acompañó cruce SMA10",
-                        "SMA10_CLOSE":  "🟢 Cierre en SMA10 (impulso débil)",
-                    }
-                    print(f"{emojis.get(motivo, motivo)} tocado. Cerrando...")
-                    pnl = orden.cerrar(posicion_abierta)
-                    logger.registrar({
-                        "simbolo":       posicion_abierta["simbolo"],
-                        "direccion":     posicion_abierta["direccion"],
-                        "temporalidad":  posicion_abierta.get("temporalidad", ""),
-                        "entrada":       posicion_abierta["precio_entrada"],
-                        "motivo_salida": motivo,
-                        "fase_salida":   posicion_abierta.get("fase", 1),
-                        "pnl":           pnl
-                    })
+                    if motivo in ("SL", "TP", "SL_F2", "SMA5", "SMA10_RECHAZO", "SMA10_CLOSE"):
+                        emojis = {
+                            "SL":           "🔴 Stop Loss",
+                            "TP":           "🟢 Take Profit",
+                            "SL_F2":        "🟠 Stop Loss Fase 2",
+                            "SMA5":         "🟢 Cruce SMA5",
+                            "SMA10_RECHAZO":"🟡 SMA5 no acompañó cruce SMA10",
+                            "SMA10_CLOSE":  "🟢 Cierre en SMA10 (impulso débil)",
+                        }
+                        print(f"{emojis.get(motivo, motivo)} tocado en {pos_actualizada['simbolo']}. Cerrando...")
+                        pnl = orden.cerrar(pos_actualizada)
+                        logger.registrar({
+                            "simbolo":       pos_actualizada["simbolo"],
+                            "direccion":     pos_actualizada["direccion"],
+                            "temporalidad":  pos_actualizada.get("temporalidad", ""),
+                            "entrada":       pos_actualizada["precio_entrada"],
+                            "motivo_salida": motivo,
+                            "fase_salida":   pos_actualizada.get("fase", 1),
+                            "pnl":           pnl
+                        })
 
-                    try:
-                        enviar_mensaje(
-                            f"{emojis.get(motivo, motivo)} CIERRE {posicion_abierta['direccion']} {posicion_abierta['simbolo']}\n"
-                            f"Motivo: {motivo}\n"
-                            f"P&L: {pnl:.2f} USD\n"
-                            f"P&L acumulado: {logger.pnl_acumulado():.2f} USD"
-                        )
-                    except Exception as e:
-                        print(f"❌ Error al enviar mensaje de cierre a Telegram: {e}")
+                        try:
+                            enviar_mensaje(
+                                f"{emojis.get(motivo, motivo)} CIERRE {pos_actualizada['direccion']} {pos_actualizada['simbolo']}\n"
+                                f"Motivo: {motivo}\n"
+                                f"P&L: {pnl:.2f} USD\n"
+                                f"P&L acumulado: {logger.pnl_acumulado():.2f} USD"
+                            )
+                        except Exception as e:
+                            print(f"❌ Error al enviar mensaje de cierre a Telegram: {e}")
 
-                    posicion_abierta   = None
-                    ultima_operacion_t = time.time()
-
-                else:
-                    fase = posicion_abierta.get("fase", 1)
-                    print(f"⏳ Posición abierta (Fase {fase}). Monitoreando...")
+                        hubo_cierre = True
+                        ultima_operacion_t = time.time()
+                    else:
+                        fase = pos_actualizada.get("fase", 1)
+                        print(f"⏳ Posición abierta {pos_actualizada['simbolo']} (Fase {fase}). Monitoreando...")
+                        posiciones_a_mantener.append(pos_actualizada)
+                
+                posiciones_abiertas = posiciones_a_mantener
+                
+                # Si tenemos el límite lleno de 2 posiciones y no cerramos ninguna, dormimos y pasamos al siguiente ciclo
+                if len(posiciones_abiertas) >= 2 and not hubo_cierre:
                     time.sleep(30)
                     continue
 
@@ -162,45 +176,55 @@ def main():
                 continue
 
             # --- PASO 4: Escanear mercado ---
-            señal = scanner.buscar_oportunidad()
+            señal = None
+            if len(posiciones_abiertas) < 2:
+                señal = scanner.buscar_oportunidad()
+            else:
+                print("⏸️  Límite de 2 posiciones alcanzado. Saltando escaneo.")
 
             # --- PASO 5: Consultar a Claude y ejecutar ---
             if señal:
-                print(f"🎯 Señal R2: {señal['direccion']} en {señal['simbolo']} ({señal['temporalidad']})")
+                simbolo_señal = señal["simbolo"]
+                print(f"🎯 Señal R2: {señal['direccion']} en {simbolo_señal} ({señal['temporalidad']})")
                 
-                # Obtener contexto de derivados del activo para Claude
-                datos_contexto = proveedor_contexto.obtener_contexto_mercado(señal["simbolo"])
-                
-                if cerebro.confirmar(señal, datos_contexto):
-                    print(
-                        f"📏 SMA10 1h al entrar: [-2]={señal.get('sma10_1h_2', 0):.6f} | [-3]={señal.get('sma10_1h_3', 0):.6f} | [-4]={señal.get('sma10_1h_4', 0):.6f}")
-                    print(f"🚀 Claude confirmó. Abriendo posición...")
-                    posicion_abierta = orden.abrir(señal["simbolo"], señal["direccion"])
-                    if posicion_abierta:
-                        # Agregar datos de la señal a la posición
-                        posicion_abierta = {
-                            **posicion_abierta,
-                            "temporalidad": señal["temporalidad"],
-                            "sl_pct":       min(SL_MAX_PCT, señal.get("distancia", SL_MAX_PCT)),
-                            "tp_pct":       0.04,
-                        }
-
-                        try:
-                            enviar_mensaje(
-                                f"🚀 APERTURA {señal['direccion']} {señal['simbolo']} ({señal['temporalidad']})\n"
-                                f"Precio: {señal['precio']:.6f}\n"
-                                f"RSI2: {señal['rsi2']:.1f}\n"
-                                f"SL: {posicion_abierta['sl_pct'] * 100:.1f}%"
-                            )
-                        except Exception as e:
-                            print(f"❌ Error al enviar mensaje de cierre a Telegram: {e}")
-
-                    else:
-                        print("❌ No se pudo abrir la orden.")
+                # Evitar abrir dos posiciones en el mismo símbolo
+                if any(pos["simbolo"] == simbolo_señal for pos in posiciones_abiertas):
+                    print(f"⏸️  Ya hay una posición abierta en {simbolo_señal}. Saltando señal duplicada.")
                 else:
-                    print("⏸️  Claude rechazó la señal.")
+                    # Obtener contexto de derivados del activo para Claude
+                    datos_contexto = proveedor_contexto.obtener_contexto_mercado(simbolo_señal)
+                    
+                    if cerebro.confirmar(señal, datos_contexto):
+                        print(
+                            f"📏 SMA10 1h al entrar: [-2]={señal.get('sma10_1h_2', 0):.6f} | [-3]={señal.get('sma10_1h_3', 0):.6f} | [-4]={señal.get('sma10_1h_4', 0):.6f}")
+                        print(f"🚀 Claude confirmó. Abriendo posición...")
+                        nueva_pos = orden.abrir(simbolo_señal, señal["direccion"])
+                        if nueva_pos:
+                            # Agregar datos de la señal a la posición
+                            nueva_pos = {
+                                **nueva_pos,
+                                "temporalidad": señal["temporalidad"],
+                                "sl_pct":       min(SL_MAX_PCT, señal.get("distancia", SL_MAX_PCT)),
+                                "tp_pct":       0.04,
+                            }
+                            posiciones_abiertas.append(nueva_pos)
+
+                            try:
+                                enviar_mensaje(
+                                    f"🚀 APERTURA {señal['direccion']} {simbolo_señal} ({señal['temporalidad']})\n"
+                                    f"Precio: {señal['precio']:.6f}\n"
+                                    f"RSI2: {señal['rsi2']:.1f}\n"
+                                    f"SL: {nueva_pos['sl_pct'] * 100:.1f}%"
+                                )
+                            except Exception as e:
+                                print(f"❌ Error al enviar mensaje de cierre a Telegram: {e}")
+                        else:
+                            print("❌ No se pudo abrir la orden.")
+                    else:
+                        print("⏸️  Claude rechazó la señal.")
             else:
-                print("⏸️  Sin señal R2.")
+                if len(posiciones_abiertas) < 2:
+                    print("⏸️  Sin señal R2.")
 
             time.sleep(ESPERA_ENTRE_ESCANEOS)
 

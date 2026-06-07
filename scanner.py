@@ -9,7 +9,8 @@ from binance.um_futures import UMFutures
 from config import (
     VOLUMEN_MINIMO_USD, TEMPORALIDADES,
     RSI_PERIODO, RSI_LONG, RSI_SHORT,
-    SMA_CORTA, SMA_RAPIDA, SMA_LENTA, SMA_PENDIENTE, DIST_MINIMA
+    SMA_CORTA, SMA_RAPIDA, SMA_LENTA, SMA_PENDIENTE, DIST_MINIMA,
+    VOLATILIDAD_MAX_24H, ATR_DIARIO_MAX_PCT
 )
 
 
@@ -60,13 +61,22 @@ class Scanner:
             try:
                 volumen = float(ticker.get("quoteVolume", 0))
                 if volumen >= VOLUMEN_MINIMO_USD:
+                    # --- Filtro de Volatilidad Inmediata (Cambio 24h) ---
+                    cambio_24h = abs(float(ticker.get("priceChangePercent", 0)))
+                    if cambio_24h > VOLATILIDAD_MAX_24H:
+                        continue
                     pares.append(simbolo)
             except:
                 continue
 
-        print(f"✅ Pares con volumen > ${VOLUMEN_MINIMO_USD:,.0f}: {len(pares)}")
+        print(f"✅ Pares con volumen > ${VOLUMEN_MINIMO_USD:,.0f} y cambio < {VOLATILIDAD_MAX_24H}%: {len(pares)}")
 
         for simbolo in pares:
+            # --- Filtro de Volatilidad Histórica (ATR Diario) ---
+            if not self._validar_volatilidad_atr(simbolo):
+                print(f"⏸️  {simbolo} descartado por volatilidad histórica alta (ATR diario).")
+                continue
+
             for temporalidad in TEMPORALIDADES:
                 señal = self._evaluar_r2(simbolo, temporalidad, sesgo)
                 if señal:
@@ -75,6 +85,28 @@ class Scanner:
 
         print("⏸️  Sin señales R2 en este ciclo.")
         return None
+
+    def _validar_volatilidad_atr(self, simbolo: str) -> bool:
+        try:
+            velas_1d = self.client.klines(symbol=simbolo, interval="1d", limit=30)
+            if len(velas_1d) < 20:
+                return False
+
+            altos = np.array([float(v[2]) for v in velas_1d])
+            bajos = np.array([float(v[3]) for v in velas_1d])
+            cierres = np.array([float(v[4]) for v in velas_1d])
+
+            atr = ti.atr(altos, bajos, cierres, 14)
+            if len(atr) > 0:
+                atr_actual = float(atr[-1])
+                precio_actual = cierres[-1]
+                atr_pct = atr_actual / precio_actual
+                
+                if atr_pct > ATR_DIARIO_MAX_PCT:
+                    return False
+            return True
+        except Exception as e:
+            return True
 
     def _evaluar_r2(self, simbolo: str, temporalidad: str, sesgo: str) -> dict:
         try:

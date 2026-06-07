@@ -17,7 +17,7 @@ TELEGRAM_CHAT_ID = CLA.a_t_id
 # ===========================================================
 
 # --- Parámetros de operación ---
-MONTO_USD          = 100       # Monto por operación en USDT
+MONTO_USD          = 250       # Monto por operación en USDT
 APALANCAMIENTO     = 1         # Siempre x1
 
 # --- Filtro de mercado ---
@@ -27,7 +27,7 @@ VOLUMEN_MINIMO_USD = 5_000_000 # Volumen diario mínimo en USD
 PERDIDA_MAX_USD    = 100       # El bot se apaga si pierde más de esto
 GANANCIA_MAX_USD   = 200       # El bot se apaga si gana más de esto
 ESPERA_ENTRE_OPS   = 300       # Segundos entre operaciones
-ESPERA_ENTRE_ESCANEOS = 600    # 10 minutos
+ESPERA_ENTRE_ESCANEOS = 1200   # 20 minutos
 
 # --- Modo ---
 TESTNET            = False     # True = dinero ficticio, False = dinero real
@@ -47,3 +47,7 @@ DIST_MINIMA        = 0.01      # distancia mínima precio-SMA10 (1%)
 SL_MAX_PCT         = 0.1      # Stop loss máximo fase 1 (2%)
 TP_PCT             = 0.04      # Take profit fase 1 (4%)
 SL_FASE2_MAX_PCT   = 0.02      # Stop loss máximo fase 2 (2%)
+
+# --- Filtros de volatilidad ---
+VOLATILIDAD_MAX_24H   = 12.0      # Descartar si el cambio en 24h es superior a ±12%
+ATR_DIARIO_MAX_PCT    = 0.08      # Descartar si el ATR diario promedio supera el 8% del precio

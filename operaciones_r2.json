@@ -58,5 +58,15 @@
     "fase_salida": 1,
     "pnl": 0.0909000000000026,
     "fecha": "2026-06-04 02:01:39"
+  },
+  {
+    "simbolo": "TUTUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.01037,
+    "motivo_salida": "TP",
+    "fase_salida": 1,
+    "pnl": 4.628640000000012,
+    "fecha": "2026-06-06 07:31:56"
   }
 ]
