@@ -44,10 +44,11 @@ SMA_PENDIENTE      = 5         # velas atrás para pendiente SMA200
 DIST_MINIMA        = 0.01      # distancia mínima precio-SMA10 (1%)
 
 # --- Gestión de riesgo ---
-SL_MAX_PCT         = 0.1      # Stop loss máximo fase 1 (2%)
+SL_MAX_PCT         = 0.03      # Stop loss máximo fase 1 (3%)
 TP_PCT             = 0.04      # Take profit fase 1 (4%)
 SL_FASE2_MAX_PCT   = 0.02      # Stop loss máximo fase 2 (2%)
+COOLDOWN_PAR_PERDIDA_HORAS = 24 # Cooldown en horas para pares que cerraron en pérdida
 
 # --- Filtros de volatilidad ---
-VOLATILIDAD_MAX_24H   = 12.0      # Descartar si el cambio en 24h es superior a ±12%
-ATR_DIARIO_MAX_PCT    = 0.08      # Descartar si el ATR diario promedio supera el 8% del precio
+VOLATILIDAD_MAX_24H   = 50.0      # Descartar si el cambio en 24h es superior a ±50%
+ATR_DIARIO_MAX_PCT    = 0.25      # Descartar si el ATR diario promedio supera el 25% del precio

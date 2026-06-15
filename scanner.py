@@ -37,15 +37,7 @@ class Scanner:
             return {}
 
     def buscar_oportunidad(self, sesgo: str = None) -> dict:
-        datos_btc = self.obtener_datos_btc()
-        if sesgo is None:
-            sesgo = self.cerebro.analizar_mercado(datos_btc) if datos_btc else "LATERAL"
-
-        if sesgo == "LATERAL":
-            print("⏸️  Mercado LATERAL — no se opera.")
-            return None
-
-        print(f"📡 Escaneando mercado R2 (sesgo: {sesgo})...")
+        print("📡 Escaneando mercado R2 de forma independiente por par...")
 
         try:
             tickers = self.client.ticker_24hr_price_change()
@@ -77,8 +69,12 @@ class Scanner:
                 print(f"⏸️  {simbolo} descartado por volatilidad histórica alta (ATR diario).")
                 continue
 
+            # --- Filtro de Pérdida Reciente (Cooldown) ---
+            if not self._validar_cooldown_perdida(simbolo):
+                continue
+
             for temporalidad in TEMPORALIDADES:
-                señal = self._evaluar_r2(simbolo, temporalidad, sesgo)
+                señal = self._evaluar_r2(simbolo, temporalidad, sesgo="AMBOS")
                 if señal:
                     print(f"🎯 Señal encontrada: {señal['direccion']} en {simbolo} ({temporalidad})")
                     return señal
@@ -134,8 +130,8 @@ class Scanner:
                 velas_1h = self.client.klines(symbol=simbolo, interval="1h", limit=20)
                 cierres_1h = np.array([float(v[4]) for v in velas_1h])
                 sma10_1h = ti.sma(cierres_1h, SMA_RAPIDA)
-                sma10_bajando = float(sma10_1h[-2]) < float(sma10_1h[-3])
-                sma10_subiendo = float(sma10_1h[-2]) > float(sma10_1h[-3])
+                sma10_bajando = float(sma10_1h[-2]) < float(sma10_1h[-3]) < float(sma10_1h[-4])
+                sma10_subiendo = float(sma10_1h[-2]) > float(sma10_1h[-3]) > float(sma10_1h[-4])
             except Exception as e:
                 print(f"⚠️ Error calculando SMA10 1h para {simbolo}: {e}")
                 sma10_bajando = False
@@ -204,3 +200,44 @@ class Scanner:
             return None
 
         return None
+
+    def _validar_cooldown_perdida(self, simbolo: str) -> bool:
+        from config import COOLDOWN_PAR_PERDIDA_HORAS
+        import os
+        import json
+        from datetime import datetime
+        
+        log_file = "operaciones_r2.json"
+        if not os.path.exists(log_file):
+            return True
+            
+        try:
+            with open(log_file, "r") as f:
+                historial = json.load(f)
+        except:
+            return True
+            
+        ops_simbolo = [op for op in historial if op.get("simbolo") == simbolo]
+        if not ops_simbolo:
+            return True
+            
+        ultima_op = ops_simbolo[-1]
+        pnl = ultima_op.get("pnl", 0.0)
+        if pnl >= 0:
+            return True
+            
+        fecha_str = ultima_op.get("fecha")
+        if not fecha_str:
+            return True
+            
+        try:
+            fecha_cierre = datetime.strptime(fecha_str, "%Y-%m-%d %H:%M:%S")
+            horas_transcurridas = (datetime.now() - fecha_cierre).total_seconds() / 3600.0
+            if horas_transcurridas < COOLDOWN_PAR_PERDIDA_HORAS:
+                horas_restantes = COOLDOWN_PAR_PERDIDA_HORAS - horas_transcurridas
+                print(f"⏸️  {simbolo} descartado por pérdida reciente. Cooldown activo (faltan {horas_restantes:.1f} horas).")
+                return False
+        except Exception as e:
+            print(f"⚠️ Error verificando cooldown de pérdida para {simbolo}: {e}")
+            
+        return True

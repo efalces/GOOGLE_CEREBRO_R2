@@ -68,5 +68,45 @@
     "fase_salida": 1,
     "pnl": 4.628640000000012,
     "fecha": "2026-06-06 07:31:56"
+  },
+  {
+    "simbolo": "HEIUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.09989,
+    "motivo_salida": "TP",
+    "fase_salida": 1,
+    "pnl": 10.707183999999978,
+    "fecha": "2026-06-07 10:18:29"
+  },
+  {
+    "simbolo": "FIDAUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.02561,
+    "motivo_salida": "TP",
+    "fase_salida": 1,
+    "pnl": 10.83471,
+    "fecha": "2026-06-08 16:47:42"
+  },
+  {
+    "simbolo": "JTOUSDT",
+    "direccion": "LONG",
+    "temporalidad": "12h",
+    "entrada": 0.537,
+    "motivo_salida": "SMA10_CLOSE",
+    "fase_salida": 1,
+    "pnl": 7.207500000000032,
+    "fecha": "2026-06-14 17:07:35"
+  },
+  {
+    "simbolo": "VIRTUALUSDT",
+    "direccion": "SHORT",
+    "temporalidad": "1d",
+    "entrada": 0.6404,
+    "motivo_salida": "SL",
+    "fase_salida": 1,
+    "pnl": -8.079210000000021,
+    "fecha": "2026-06-15 10:55:54"
   }
 ]

@@ -74,7 +74,10 @@ class Orden:
             }
 
         except Exception as e:
-            print(f"❌ Error abriendo orden: {e}")
+            if "-4411" in str(e) or "TradFi-Perps" in str(e):
+                print(f"⚠️ {simbolo} omitido porque requiere firmar el acuerdo de TradFi-Perps en Binance.")
+            else:
+                print(f"❌ Error abriendo orden: {e}")
             return None
 
     def cerrar(self, posicion: dict) -> float:
